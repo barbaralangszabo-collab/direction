@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>NYC Directions Game – A1 English</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    /* ====== BASIC LAYOUT ====== */
+    :root {
+      --bg: #f4f5fb;
+      --card-bg: #ffffff;
+      --accent: #1d4ed8;
+      --accent-soft: #dbeafe;
+      --accent-strong: #1e3a8a;
+      --text-main: #111827;
+      --text-soft: #6b7280;
+      --border-soft: #e5e7eb;
+      --danger: #b91c1c;
+      --success: #15803d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        sans-serif;
+      background: radial-gradient(circle at top, #e0f2fe, #eef2ff 40%, #f9fafb);
+      color: var(--text-main);
+    }
+
+    .page {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 1.5rem;
+    }
+
+    h1 {
+      margin: 0 0 0.2rem;
+      font-size: 1.8rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    h1 span.title-badge {
+      font-size: 0.9rem;
+      padding: 0.1rem 0.6rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      font-weight: 600;
+    }
+
+    .subtitle {
+      margin-bottom: 1rem;
+      color: var(--text-soft);
+      font-size: 0.95rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2.5fr);
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: 1rem;
+      padding: 1rem;
+      box-shadow: 0 12px 35px rgba(15, 23, 42, 0.06);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 0.5rem;
+    }
+
+    .card-header h2 {
+      margin: 0;
+      font-size: 1.1rem;
+    }
+
+    .card-header small {
+      color: var(--text-soft);
+      font-size: 0.8rem;
+    }
+
+    /* ====== MAP ====== */
+    .map-wrapper {
+      margin-top: 0.5rem;
+    }
+
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem 1rem;
+      margin-bottom: 0.5rem;
+      font-size: 0.8rem;
+      color: var(--text-soft);
+      align-items: center;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      white-space: nowrap;
+    }
+
+    .legend-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      border: 1px solid rgba(107, 114, 128, 0.35);
+    }
+
+    .swatch-landmark {
+      background: #fef3c7;
+      border-color: #f59e0b;
+    }
+
+    .swatch-player {
+      background: #dcfce7;
+      border-color: #16a34a;
+    }
+
+    .swatch-goal {
+      background: #fee2e2;
+      border-color: #ef4444;
+    }
+
+    .swatch-road {
+      background: #eff6ff;
+    }
+
+    .map-header-row,
+    .map-row {
+      display: flex;
+      align-items: stretch;
+    }
+
+    .map-label-corner {
+      width: 60px;
+    }
+
+    .col-label,
+    .row-label {
+      font-size: 0.7rem;
+      color: var(--text-soft);
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.25rem;
+    }
+
+    .col-label {
+      flex: 1 1 0;
+    }
+
+    .row-label {
+      width: 60px;
+      writing-mode: horizontal-tb;
+    }
+
+    .map-grid-cell {
+      flex: 1 1 0;
+      position: relative;
+      border: 1px solid #d1d5db;
+      background: #eff6ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 0.7rem;
+      padding: 0.2rem;
+      cursor: default;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      aspect-ratio: 1/1;
+    }
+
+    .map-grid-cell.landmark {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      font-weight: 600;
+    }
+
+    .map-grid-cell.landmark::after {
+      content: "★";
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      font-size: 0.7rem;
+      color: #f97316;
+    }
+
+    .map-grid-cell.player {
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.6);
+      background: #dcfce7;
+      z-index: 2;
+      transform: scale(1.03);
+    }
+
+    .map-grid-cell.goal {
+      box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.8);
+      background: #fee2e2;
+      z-index: 1;
+    }
+
+    .map-grid-cell.start {
+      outline: 2px dashed rgba(37, 99, 235, 0.8);
+      outline-offset: -4px;
+    }
+
+    .map-grid-cell:hover {
+      z-index: 10;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 10px rgba(148, 163, 184, 0.4);
+    }
+
+    /* ====== CONTROLS ====== */
+
+    .controls-section {
+      margin-top: 0.75rem;
+      border-top: 1px dashed var(--border-soft);
+      padding-top: 0.75rem;
+    }
+
+    .challenge-text {
+      font-size: 0.95rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--text-soft);
+      margin-bottom: 0.5rem;
+    }
+
+    .grid-controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.3rem;
+      max-width: 240px;
+      margin-bottom: 0.5rem;
+    }
+
+    .btn {
+      border-radius: 999px;
+      border: 1px solid var(--border-soft);
+      padding: 0.35rem 0.6rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+      background: #f9fafb;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      transition: background 0.15s ease, transform 0.05s ease,
+        box-shadow 0.1s ease, border-color 0.1s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+      box-shadow: none;
+    }
+
+    .btn-main {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent-strong);
+      box-shadow: 0 8px 18px rgba(37, 99, 235, 0.4);
+    }
+
+    .btn-main:hover {
+      background: var(--accent-strong);
+    }
+
+    .btn-soft {
+      background: #f3f4f6;
+    }
+
+    .btn-soft:hover {
+      background: #e5e7eb;
+    }
+
+    .btn-danger {
+      border-color: #fecaca;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .btn-danger:hover {
+      background: #fecaca;
+    }
+
+    .btn-wide {
+      width: 100%;
+      justify-content: center;
+      margin-top: 0.3rem;
+    }
+
+    .move-label {
+      font-size: 0.8rem;
+      color: var(--text-soft);
+      margin-bottom: 0.4rem;
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem 0.8rem;
+      font-size: 0.8rem;
+      margin-bottom: 0.4rem;
+      color: var(--text-soft);
+    }
+
+    .stats strong {
+      color: var(--text-main);
+    }
+
+    .feedback {
+      font-size: 0.85rem;
+      min-height: 1.1rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .feedback.success {
+      color: var(--success);
+      font-weight: 600;
+    }
+
+    .feedback.error {
+      color: var(--danger);
+      font-weight: 500;
+    }
+
+    .directions-box {
+      border-radius: 0.75rem;
+      background: #f9fafb;
+      border: 1px dashed #d1d5db;
+      padding: 0.5rem 0.6rem;
+      font-size: 0.8rem;
+      margin-top: 0.3rem;
+      max-height: 140px;
+      overflow-y: auto;
+    }
+
+    .directions-box-title {
+      font-weight: 600;
+      margin-bottom: 0.2rem;
+    }
+
+    .directions-list {
+      margin: 0;
+      padding-left: 1.1rem;
+    }
+
+    .directions-list li {
+      margin: 0.05rem 0;
+    }
+
+    /* ====== PHRASES BOX ====== */
+
+    .phrases-list {
+      font-size: 0.85rem;
+      margin: 0.25rem 0 0.4rem;
+      padding-left: 1.1rem;
+    }
+
+    .phrases-list li {
+      margin: 0.15rem 0;
+    }
+
+    .highlight-tag {
+      display: inline-flex;
+      padding: 0.1rem 0.4rem;
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      border-radius: 999px;
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+
+    .mini-note {
+      font-size: 0.75rem;
+      color: var(--text-soft);
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1>
+        New York Directions Game
+        <span class="title-badge">A1 English</span>
+      </h1>
+      <p class="subtitle">
+        Students move around a mini New York map and practise simple
+        directions: <em>go straight</em>, <em>turn left</em>, <em>turn
+        right</em>.
+      </p>
+    </header>
+
+    <main class="layout">
+      <!-- ========== LEFT: MAP ========== -->
+      <section class="card" aria-label="New York map">
+        <div class="card-header">
+          <h2>Mini New York City Map</h2>
+          <small>Top = North · Bottom = South</small>
+        </div>
+
+        <div class="map-legend">
+          <span class="legend-item">
+            <span class="legend-swatch swatch-road"></span> Streets & avenues
+          </span>
+          <span class="legend-item">
+            <span class="legend-swatch swatch-landmark"></span> Famous place
+          </span>
+          <span class="legend-item">
+            <span class="legend-swatch swatch-player"></span> You (start)
+          </span>
+          <span class="legend-item">
+            <span class="legend-swatch swatch-goal"></span> Destination
+          </span>
+        </div>
+
+        <div class="map-wrapper" id="map-wrapper">
+          <!-- Map is built by JavaScript -->
+        </div>
+
+        <p class="mini-note">
+          This is a simplified map of Manhattan with some main sights:
+          Central Park, Times Square, Empire State Building, Grand Central
+          Terminal, Brooklyn Bridge and the Statue of Liberty.
+        </p>
+      </section>
+
+      <!-- ========== RIGHT: GAME CONTROLS ========== -->
+      <section class="card" aria-label="Directions game">
+        <div class="card-header">
+          <h2>Give Directions – Game</h2>
+          <small>Follow the route using simple English.</small>
+        </div>
+
+        <div class="controls-section">
+          <div class="challenge-text" id="challenge-text">
+            Click <strong>New route</strong> to start a game.
+          </div>
+          <div class="hint">
+            Example: <strong>You are at Times Square. Go to Central Park.</strong>
+          </div>
+
+          <div class="grid-controls">
+            <span></span>
+            <button class="btn btn-soft" data-move="up">
+              ⬆ Go up (north)
+            </button>
+            <span></span>
+
+            <button class="btn btn-soft" data-move="left">
+              ⬅ Go left (west)
+            </button>
+            <span></span>
+            <button class="btn btn-soft" data-move="right">
+              ➡ Go right (east)
+            </button>
+
+            <span></span>
+            <button class="btn btn-soft" data-move="down">
+              ⬇ Go down (south)
+            </button>
+            <span></span>
+          </div>
+
+          <p class="move-label">
+            Each click is one simple instruction, for example:
+            <em>“Go up.”</em>, <em>“Go right.”</em>
+          </p>
+
+          <div class="stats">
+            <span>Moves: <strong id="moves-count">0</strong></span>
+            <span>Best for this route:
+              <strong id="best-moves">–</strong></span>
+          </div>
+
+          <div class="feedback" id="feedback"></div>
+
+          <button class="btn btn-main btn-wide" id="new-route-btn">
+            🎯 New route
+          </button>
+          <button class="btn btn-danger btn-wide" id="reset-btn">
+            🔄 Reset directions
+          </button>
+
+          <div class="directions-box" aria-label="List of directions">
+            <div class="directions-box-title">Your directions</div>
+            <ol class="directions-list" id="directions-list">
+              <!-- Filled by JS -->
+            </ol>
+          </div>
+        </div>
+
+        <div class="controls-section">
+          <span class="highlight-tag">USEFUL PHRASES</span>
+          <ul class="phrases-list">
+            <li><strong>Excuse me,</strong> where is Central Park?</li>
+            <li><strong>Go straight on</strong> 7th Avenue.</li>
+            <li><strong>Turn left</strong> at Times Square.</li>
+            <li><strong>Turn right</strong> and go straight.</li>
+            <li>It's <strong>on your left / on your right.</strong></li>
+          </ul>
+          <p class="mini-note">
+            Tip for teachers: Students can say the direction aloud with each
+            click, or work in pairs – one student gives directions, the
+            other moves the “person” on the map.
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // =============================
+    // DATA: SIMPLE NYC MAP
+    // =============================
+    const avenues = [
+      "8th Ave",
+      "7th Ave",
+      "6th Ave",
+      "5th Ave",
+      "Madison Ave",
+      "Park Ave",
+    ];
+    const streets = [
+      "59th St",
+      "50th St",
+      "42nd St",
+      "34th St",
+      "23rd St",
+      "14th St",
+    ];
+
+    // Landmarks with approximate positions on our mini grid
+    const landmarks = {
+      "central-park": { name: "Central Park", row: 0, col: 2 },
+      "times-square": { name: "Times Square", row: 2, col: 1 },
+      "empire-state": { name: "Empire State Building", row: 3, col: 3 },
+      "grand-central": { name: "Grand Central Terminal", row: 2, col: 5 },
+      "brooklyn-bridge": { name: "Brooklyn Bridge", row: 5, col: 5 },
+      "statue-liberty": { name: "Statue of Liberty", row: 5, col: 0 },
+    };
+
+    // Pre-made routes for A1 students
+    const routes = [
+      { from: "times-square", to: "central-park" },
+      { from: "central-park", to: "empire-state" },
+      { from: "grand-central", to: "times-square" },
+      { from: "empire-state", to: "grand-central" },
+      { from: "brooklyn-bridge", to: "statue-liberty" },
+      { from: "statue-liberty", to: "brooklyn-bridge" },
+    ];
+
+    // =============================
+    // BUILD THE MAP
+    // =============================
+    const mapWrapper = document.getElementById("map-wrapper");
+
+    function buildMap() {
+      // Header row (avenues)
+      const headerRow = document.createElement("div");
+      headerRow.className = "map-header-row";
+
+      const corner = document.createElement("div");
+      corner.className = "map-label-corner";
+      headerRow.appendChild(corner);
+
+      avenues.forEach((avenue) => {
+        const colLabel = document.createElement("div");
+        colLabel.className = "col-label";
+        colLabel.textContent = avenue;
+        headerRow.appendChild(colLabel);
+      });
+
+      mapWrapper.appendChild(headerRow);
+
+      // Street rows
+      streets.forEach((streetName, rowIndex) => {
+        const rowEl = document.createElement("div");
+        rowEl.className = "map-row";
+
+        const rowLabel = document.createElement("div");
+        rowLabel.className = "row-label";
+        rowLabel.textContent = streetName;
+        rowEl.appendChild(rowLabel);
+
+        avenues.forEach((avenue, colIndex) => {
+          const cell = document.createElement("div");
+          cell.className = "map-grid-cell";
+          cell.id = `cell-${rowIndex}-${colIndex}`;
+          cell.dataset.row = rowIndex;
+          cell.dataset.col = colIndex;
+
+          // If this cell has a landmark, label it
+          for (const key in landmarks) {
+            const lm = landmarks[key];
+            if (lm.row === rowIndex && lm.col === colIndex) {
+              cell.classList.add("landmark");
+              cell.dataset.landmarkId = key;
+              cell.dataset.landmarkName = lm.name;
+              cell.textContent = lm.name;
+            }
+          }
+
+          rowEl.appendChild(cell);
+        });
+
+        mapWrapper.appendChild(rowEl);
+      });
+    }
+
+    buildMap();
+
+    // =============================
+    // GAME STATE
+    // =============================
+    let currentRoute = null;
+    let currentRow = null;
+    let currentCol = null;
+    let goalRow = null;
+    let goalCol = null;
+    let movesCount = 0;
+    let directions = [];
+    const bestScores = {}; // route key -> best move count
+
+    // =============================
+    // DOM HELPERS
+    // =============================
+    const challengeTextEl = document.getElementById("challenge-text");
+    const movesCountEl = document.getElementById("moves-count");
+    const bestMovesEl = document.getElementById("best-moves");
+    const feedbackEl = document.getElementById("feedback");
+    const directionsListEl = document.getElementById("directions-list");
+    const newRouteBtn = document.getElementById("new-route-btn");
+    const resetBtn = document.getElementById("reset-btn");
+    const moveButtons = document.querySelectorAll("[data-move]");
+
+    function cellAt(row, col) {
+      return document.getElementById(`cell-${row}-${col}`);
+    }
+
+    function clearClasses() {
+      for (let r = 0; r < streets.length; r++) {
+        for (let c = 0; c < avenues.length; c++) {
+          const cell = cellAt(r, c);
+          cell.classList.remove("player", "goal", "start");
+        }
+      }
+    }
+
+    function updateStats() {
+      movesCountEl.textContent = movesCount;
+      if (!currentRoute) {
+        bestMovesEl.textContent = "–";
+      } else {
+        const key = `${currentRoute.from}-${currentRoute.to}`;
+        bestMovesEl.textContent = bestScores[key] || "–";
+      }
+    }
+
+    function renderDirections() {
+      directionsListEl.innerHTML = "";
+      directions.forEach((step, index) => {
+        const li = document.createElement("li");
+        li.textContent = `${index + 1}. ${step}`;
+        directionsListEl.appendChild(li);
+      });
+    }
+
+    function setFeedback(message, type) {
+      feedbackEl.textContent = message || "";
+      feedbackEl.classList.remove("success", "error");
+      if (type) feedbackEl.classList.add(type);
+    }
+
+    // =============================
+    // START / RESET GAME
+    // =============================
+    function chooseRandomRoute() {
+      const idx = Math.floor(Math.random() * routes.length);
+      return routes[idx];
+    }
+
+    function startNewRoute() {
+      currentRoute = chooseRandomRoute();
+      const fromKey = currentRoute.from;
+      const toKey = currentRoute.to;
+      const from = landmarks[fromKey];
+      const to = landmarks[toKey];
+
+      currentRow = from.row;
+      currentCol = from.col;
+      goalRow = to.row;
+      goalCol = to.col;
+      movesCount = 0;
+      directions = [];
+
+      clearClasses();
+      cellAt(currentRow, currentCol).classList.add("player", "start");
+      cellAt(goalRow, goalCol).classList.add("goal");
+
+      challengeTextEl.innerHTML = `
+        You are at <strong>${from.name}</strong>.<br />
+        Go to <strong>${to.name}</strong>.
+      `;
+      setFeedback("Use the arrows to move on the map.", "");
+
+      renderDirections();
+      updateStats();
+    }
+
+    function resetDirections() {
+      if (!currentRoute) {
+        directions = [];
+        renderDirections();
+        setFeedback("No route yet. Click “New route” to start.", "");
+        movesCount = 0;
+        updateStats();
+        return;
+      }
+
+      // Keep the same route, reset position and steps
+      const from = landmarks[currentRoute.from];
+      currentRow = from.row;
+      currentCol = from.col;
+      movesCount = 0;
+      directions = [];
+      clearClasses();
+      cellAt(currentRow, currentCol).classList.add("player", "start");
+      cellAt(goalRow, goalCol).classList.add("goal");
+      setFeedback("Route reset. Try again!", "");
+      renderDirections();
+      updateStats();
+    }
+
+    // =============================
+    // MOVEMENT
+    // =============================
+    function addDirectionLabel(move) {
+      switch (move) {
+        case "up":
+          return "Go up";
+        case "down":
+          return "Go down";
+        case "left":
+          return "Go left";
+        case "right":
+          return "Go right";
+        default:
+          return "";
+      }
+    }
+
+    function movePlayer(direction) {
+      if (!currentRoute) {
+        setFeedback("First click “New route”.", "error");
+        return;
+      }
+
+      let dRow = 0;
+      let dCol = 0;
+
+      if (direction === "up") dRow = -1;
+      if (direction === "down") dRow = 1;
+      if (direction === "left") dCol = -1;
+      if (direction === "right") dCol = 1;
+
+      const newRow = currentRow + dRow;
+      const newCol = currentCol + dCol;
+
+      if (
+        newRow < 0 ||
+        newRow >= streets.length ||
+        newCol < 0 ||
+        newCol >= avenues.length
+      ) {
+        setFeedback("You can't go outside the map.", "error");
+        return;
+      }
+
+      // Update position
+      cellAt(currentRow, currentCol).classList.remove("player");
+      currentRow = newRow;
+      currentCol = newCol;
+      cellAt(currentRow, currentCol).classList.add("player");
+
+      // Record move
+      movesCount++;
+      directions.push(addDirectionLabel(direction));
+      renderDirections();
+      updateStats();
+
+      // Check if goal reached
+      if (currentRow === goalRow && currentCol === goalCol) {
+        const toName = landmarks[currentRoute.to].name;
+        const fromName = landmarks[currentRoute.from].name;
+        setFeedback(
+          `Well done! You arrived at ${toName} from ${fromName} in ${movesCount} moves.`,
+          "success"
+        );
+
+        // Store best score for this route
+        const key = `${currentRoute.from}-${currentRoute.to}`;
+        if (!bestScores[key] || movesCount < bestScores[key]) {
+          bestScores[key] = movesCount;
+          updateStats();
+        }
+      } else {
+        setFeedback("Keep going…", "");
+      }
+    }
+
+    // =============================
+    // EVENT LISTENERS
+    // =============================
+    newRouteBtn.addEventListener("click", startNewRoute);
+    resetBtn.addEventListener("click", resetDirections);
+
+    moveButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const direction = btn.dataset.move;
+        movePlayer(direction);
+      });
+    });
+
+    // Optional: arrow keys for teachers using a keyboard
+    document.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+      }
+      if (e.key === "ArrowUp") movePlayer("up");
+      if (e.key === "ArrowDown") movePlayer("down");
+      if (e.key === "ArrowLeft") movePlayer("left");
+      if (e.key === "ArrowRight") movePlayer("right");
+    });
+  </script>
+</body>
+</html>
